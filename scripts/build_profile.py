@@ -20,7 +20,7 @@ PROFILE = {
              ("Location", "Bengaluru, India"), ("Uptime", "{uptime}"), ("Focus", "Backend, Real-time, Applied AI")],
     "contact": [("GitHub", f"github.com/{USER}"), ("LinkedIn", "linkedin.com/in/meetaghara512")],
     "competitive": [("Codeforces", "Expert · 1630"), ("LeetCode", "Knight · 1965"), ("CodeChef", "4-star · 1851"), ("Solved", "1100+ problems")],
-    "projects": [("ShareThings", "P2P video & screen share over WebRTC · 5k users", True),
+    "projects": [("ShareThings", "P2P video calls & screen sharing over WebRTC", True),
                  ("DriveMyWay", "Car rental platform: booking, payments, dashboards", True),
                  ("Insight-360-R", "Research papers to slides, podcasts, flowcharts", False),
                  ("KitchenSense-AI", "Vision inventory and food-waste forecasting", False),
