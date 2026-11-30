@@ -5,8 +5,8 @@ standard library. Live data (uptime, repos, stars, commits, contributions,
 languages, streaks) comes from the GitHub GraphQL API; everything else is in
 PROFILE below.
 
-    python scripts/build_profile.py --out dist/profile.svg [--snake dist/snake.svg]
-    python scripts/build_profile.py --out x.svg --data cache.json   # offline
+    python scripts/build_profile.py --out dist [--snake dist/snake.svg]
+    python scripts/build_profile.py --out dist --data cache.json   # offline
 """
 import argparse, base64, datetime as dt, html, json, os, re, urllib.request
 
@@ -20,12 +20,15 @@ PROFILE = {
              ("Location", "Bengaluru, India"), ("Uptime", "{uptime}"), ("Focus", "Backend, Real-time, Applied AI")],
     "contact": [("GitHub", f"github.com/{USER}"), ("LinkedIn", "linkedin.com/in/meetaghara512")],
     "competitive": [("Codeforces", "Expert · 1630"), ("LeetCode", "Knight · 1965"), ("CodeChef", "4-star · 1851"), ("Solved", "1100+ problems")],
-    "projects": [("ShareThings", "P2P video calls & screen sharing over WebRTC", True),
-                 ("DriveMyWay", "Car rental platform: booking, payments, dashboards", True),
-                 ("Insight-360-R", "Research papers to slides, podcasts, flowcharts", False),
-                 ("KitchenSense-AI", "Vision inventory and food-waste forecasting", False),
-                 ("CPU Scheduler", "Animated Gantt charts for OS scheduling", False)],
+    # (name, description, repo, live demo or None). Each project row is its own
+    # image in README.md so its name links to the repo and its button to the demo.
+    "projects": [("ShareThings", "P2P video calls & screen sharing over WebRTC", "ShareThings", "https://sharethings-web.onrender.com"),
+                 ("DriveMyWay", "Car rental platform: booking, payments, dashboards", "DriveMyWay", "https://drivemyway-web.onrender.com"),
+                 ("Insight-360-R", "Research papers to slides, podcasts, flowcharts", "Insight-360-R", None),
+                 ("KitchenSense-AI", "Vision inventory and food-waste forecasting", "KitchenSense-AI", None),
+                 ("CPU Scheduler", "Animated Gantt charts for OS scheduling", "Os-Scheduler-Simulator", None)],
 }
+ROW_H, ROW_MAIN = 44, 672  # project row height; width of the name part (the button gets the rest of W)
 IGNORE_LANGS = {"Cython", "XSLT", "PowerShell", "Batchfile", "Shell", "Dockerfile", "Makefile", "CMake", "Procfile"}
 
 # palette
@@ -189,14 +192,11 @@ def build(c, snake_svg):
     out.append(section(y, h, "TECHNOLOGIES & SKILLS"))
     out.append(f'<svg x="40" y="{y+50}" width="{iw}" height="{ih:.1f}" viewBox="{vb}">{inner}</svg>'); y += h + 16
 
-    # projects (compact)
-    h = 52 + 20 * len(PROFILE["projects"]) + 8; out.append(section(y, h, "PROJECTS"))
-    for i, (n, desc, live) in enumerate(PROFILE["projects"]):
-        yy = y + 58 + 20 * i; tail = " · live" if live else ""
-        dots = "." * max(3, 88 - len(n) - len(desc) - len(tail) - 5)
-        out.append(f'<text x="40" y="{yy}" font-family="{MONO}" font-size="13.5" xml:space="preserve"><tspan fill="{ACC}">. </tspan><tspan fill="{LABEL}">{esc(n)}</tspan>'
-                   f'<tspan fill="{DOTS}"> {dots} </tspan><tspan fill="{VAL}">{esc(desc)}</tspan><tspan fill="{ACC}">{tail}</tspan></text>')
-    y += h + 6; out.append(lime_bar(y)); y += 26
+    # projects: only the title lives here; the rows are separate linked images (see project_rows)
+    out.append(text(40, y + 14, "[ PROJECTS ]", SANS5, 11, MUTED, ls=2.4)); y += 24
+    pieces = {"profile-top": (list(out), y)}
+    out, y = [], 0
+    out.append(lime_bar(4)); y = 30
 
     # streak stats
     h = 190; out.append(section(y, h, "GITHUB STREAK STATS"))
@@ -236,11 +236,39 @@ def build(c, snake_svg):
                 cells.append(f'<rect x="{40 + i*cell:.1f}" y="{{Y}}" width="{cell-3:.1f}" height="{cell-3:.1f}" rx="2" fill="{lv[k]}" transform="translate(0,{wd*cell:.1f})"/>')
         body = "".join(cells)
     h = int(gh + 82); out.append(section(y, h, "CONTRIBUTION SNAKE")); out.append(body.replace("{Y}", f"{y+52}")); y += h + 16
+    pieces["profile-bottom"] = (out, y)
 
-    fonts = "".join(f'@font-face{{font-family:{f};src:url(data:font/woff2;base64,{base64.b64encode(open(os.path.join(HERE, "fonts", f + ".woff2"), "rb").read()).decode()}) format("woff2")}}'
-                    for f in (SANS, SANS5, SANS7, MONO, MONO7))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{y}" viewBox="0 0 {W} {y}">'
-            f'<style>{fonts}</style><rect width="{W}" height="{y}" fill="{BG}"/>{"".join(out)}</svg>')
+    svgs = {k: wrap("".join(o), W, hh) for k, (o, hh) in pieces.items()}
+    svgs.update(project_rows())
+    return svgs
+
+def wrap(body, w, h, fonts=(SANS, SANS5, SANS7, MONO, MONO7)):
+    css = "".join(f'@font-face{{font-family:{f};src:url(data:font/woff2;base64,{base64.b64encode(open(os.path.join(HERE, "fonts", f + ".woff2"), "rb").read()).decode()}) format("woff2")}}'
+                  for f in fonts if f in body)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+            f'<style>{css}</style><rect width="{w}" height="{h}" fill="{BG}"/>{body}</svg>')
+
+def project_rows():
+    """Each project is two images side by side: name/description (links to the repo)
+    and a button (links to the live demo, or the repo). The card border runs across both."""
+    out, BW, cols = {}, W - ROW_MAIN, int((ROW_MAIN - 40 - 24) / 8.1)
+    for i, (n, desc, _repo, live) in enumerate(PROFILE["projects"], 1):
+        dots = "." * max(3, cols - len(n) - len(desc) - 4)
+        main = (f'<rect x="16.5" y="0.5" width="{ROW_MAIN}" height="{ROW_H-1}" fill="{PANEL}" stroke="{BORDER}"/>'
+                f'<text x="40" y="27" font-family="{MONO}" font-size="13.5" xml:space="preserve"><tspan fill="{ACC}">. </tspan><tspan fill="{LABEL}">{esc(n)}</tspan>'
+                f'<tspan fill="{DOTS}"> {dots} </tspan><tspan fill="{VAL}">{esc(desc)}</tspan></text>')
+        px, pw = 12, BW - 16.5 - 24
+        if live:
+            pill = (f'<rect x="{px+.5}" y="10.5" width="{pw}" height="23" rx="11.5" fill="{ACC}" fill-opacity=".08" stroke="{ACC}"/>'
+                    f'<circle cx="{px+14}" cy="22" r="3" fill="{ACC}"><animate attributeName="opacity" values="1;.25;1" dur="1.6s" repeatCount="indefinite"/></circle>'
+                    + text(px + 24, 26.5, "live ↗", MONO7, 12.5, ACC))
+        else:
+            pill = (f'<rect x="{px+.5}" y="10.5" width="{pw}" height="23" rx="11.5" fill="none" stroke="#3a3a3a"/>'
+                    + text(px + pw / 2 + .5, 26.5, "code ↗", MONO, 12.5, MUTED, "middle"))
+        btn = f'<rect x="-10" y="0.5" width="{BW - 16.5 + 10}" height="{ROW_H-1}" fill="{PANEL}" stroke="{BORDER}"/>' + pill
+        out[f"project-{i}"] = wrap(main, ROW_MAIN, ROW_H)
+        out[f"project-{i}-btn"] = wrap(btn, BW, ROW_H)
+    return out
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--snake"); ap.add_argument("--data")
@@ -251,6 +279,7 @@ if __name__ == "__main__":
         data = fetch(a.gh)
         if a.data: json.dump(data, open(a.data, "w"))
     snake = open(a.snake, encoding="utf-8").read() if a.snake and os.path.exists(a.snake) else None
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    svg = build(compute(data), snake); open(a.out, "w", encoding="utf-8").write(svg)
-    print(f"wrote {a.out} ({len(svg)//1024} KB)")
+    os.makedirs(a.out, exist_ok=True)
+    for name, svg in build(compute(data), snake).items():
+        open(os.path.join(a.out, name + ".svg"), "w", encoding="utf-8").write(svg)
+        print(f"wrote {name}.svg ({len(svg)//1024} KB)")
