@@ -22,7 +22,7 @@ PROFILE = {
     "competitive": [("Codeforces", "Expert · 1630"), ("LeetCode", "Knight · 1965"), ("CodeChef", "4-star · 1851"), ("Solved", "1100+ problems")],
     # (name, description, repo, live demo or None). Each project row is its own
     # image in README.md so its name links to the repo and its button to the demo.
-    "projects": [("FocusLog", "Focus timers, daily plans and study checklists", "FocusLog", "https://focuslog-cfdk.vercel.app"),
+    "projects": [("FocusLog", "Log your day, track your time, achieve your goals", "FocusLog", "https://focuslog-cfdk.vercel.app"),
                  ("ShareThings", "P2P video calls & screen sharing over WebRTC", "ShareThings", "https://sharethings-web.onrender.com"),
                  ("DriveMyWay", "Car rental platform: booking, payments, dashboards", "DriveMyWay", "https://drivemyway-web.onrender.com"),
                  ("Insight-360-R", "Research papers to slides, podcasts, flowcharts", "Insight-360-R", None),
